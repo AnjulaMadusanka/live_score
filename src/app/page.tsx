@@ -1,11 +1,17 @@
 import Link from "next/link";
-import { games, sports, getGamesByStatus } from "@/lib/data";
+import { sports } from "@/lib/data";
+import { fetchAllGames } from "@/lib/api";
 import ScoreCard from "@/components/ScoreCard";
 
-export default function HomePage() {
-  const liveGames = getGamesByStatus("live");
-  const finishedGames = getGamesByStatus("finished");
-  const upcomingGames = getGamesByStatus("upcoming");
+// Refresh the page every 30 seconds so live scores stay current
+export const revalidate = 30;
+
+export default async function HomePage() {
+  const allGames = await fetchAllGames();
+
+  const liveGames     = allGames.filter((g) => g.status === "live");
+  const upcomingGames = allGames.filter((g) => g.status === "upcoming");
+  const finishedGames = allGames.filter((g) => g.status === "finished");
 
   return (
     <div className="space-y-10">
@@ -13,7 +19,7 @@ export default function HomePage() {
       <section className="text-center py-8">
         <h1 className="text-4xl font-extrabold text-white mb-2">Live Sports Scores</h1>
         <p className="text-[var(--text-muted)] text-lg">
-          Real-time results from Football, Basketball, Cricket, Tennis & more
+          Real-time results from Football, Basketball & Baseball
         </p>
       </section>
 
@@ -22,7 +28,7 @@ export default function HomePage() {
         <h2 className="text-sm font-semibold text-[var(--text-muted)] uppercase tracking-widest mb-3">Browse by Sport</h2>
         <div className="flex flex-wrap gap-3">
           {sports.map((s) => {
-            const count = games.filter((g) => g.sport === s.key).length;
+            const count = allGames.filter((g) => g.sport === s.key).length;
             return (
               <Link
                 key={s.key}
@@ -31,7 +37,9 @@ export default function HomePage() {
               >
                 <span className="text-xl">{s.icon}</span>
                 {s.label}
-                <span className="bg-[var(--surface-2)] text-xs px-1.5 py-0.5 rounded-full">{count}</span>
+                {count > 0 && (
+                  <span className="bg-[var(--surface-2)] text-xs px-1.5 py-0.5 rounded-full">{count}</span>
+                )}
               </Link>
             );
           })}
@@ -57,7 +65,7 @@ export default function HomePage() {
         <section>
           <h2 className="text-xl font-bold text-white mb-4">Upcoming</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {upcomingGames.map((game) => <ScoreCard key={game.id} game={game} />)}
+            {upcomingGames.slice(0, 9).map((game) => <ScoreCard key={game.id} game={game} />)}
           </div>
         </section>
       )}
@@ -67,9 +75,17 @@ export default function HomePage() {
         <section>
           <h2 className="text-xl font-bold text-white mb-4">Recent Results</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {finishedGames.map((game) => <ScoreCard key={game.id} game={game} />)}
+            {finishedGames.slice(0, 9).map((game) => <ScoreCard key={game.id} game={game} />)}
           </div>
         </section>
+      )}
+
+      {/* Empty state */}
+      {allGames.length === 0 && (
+        <div className="text-center py-20 text-[var(--text-muted)]">
+          <p className="text-5xl mb-4">🏆</p>
+          <p className="text-lg">No matches found right now. Check back later!</p>
+        </div>
       )}
     </div>
   );

@@ -18,7 +18,12 @@ export default function ScoreCard({ game }: { game: Game }) {
         <div className="flex items-center justify-between gap-4">
           {/* Home team */}
           <div className="flex flex-col items-center flex-1 gap-1">
-            <span className="text-3xl">{game.homeTeam.logo}</span>
+            {game.homeTeam.logo.startsWith("http") ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={game.homeTeam.logo} alt={game.homeTeam.name} className="w-10 h-10 object-contain" />
+            ) : (
+              <span className="text-3xl">{game.homeTeam.logo}</span>
+            )}
             <span className="text-sm font-semibold text-center leading-tight">{game.homeTeam.name}</span>
           </div>
 
@@ -41,7 +46,12 @@ export default function ScoreCard({ game }: { game: Game }) {
 
           {/* Away team */}
           <div className="flex flex-col items-center flex-1 gap-1">
-            <span className="text-3xl">{game.awayTeam.logo}</span>
+            {game.awayTeam.logo.startsWith("http") ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={game.awayTeam.logo} alt={game.awayTeam.name} className="w-10 h-10 object-contain" />
+            ) : (
+              <span className="text-3xl">{game.awayTeam.logo}</span>
+            )}
             <span className="text-sm font-semibold text-center leading-tight">{game.awayTeam.name}</span>
           </div>
         </div>

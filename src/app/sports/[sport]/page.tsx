@@ -1,7 +1,10 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { sports, getGamesBySport, SportKey } from "@/lib/data";
+import { sports, SportKey } from "@/lib/data";
+import { fetchTodayFootball, fetchTodayBasketball, fetchTodayBaseball } from "@/lib/api";
 import ScoreCard from "@/components/ScoreCard";
+
+export const revalidate = 30;
 
 interface Props {
   params: Promise<{ sport: string }>;
@@ -11,15 +14,24 @@ export function generateStaticParams() {
   return sports.map((s) => ({ sport: s.key }));
 }
 
+async function getGamesForSport(sport: SportKey) {
+  if (sport === "football")   return fetchTodayFootball();
+  if (sport === "basketball") return fetchTodayBasketball();
+  if (sport === "baseball")   return fetchTodayBaseball();
+  return [];
+}
+
 export default async function SportPage({ params }: Props) {
   const { sport } = await params;
   const sportInfo = sports.find((s) => s.key === sport);
   if (!sportInfo) notFound();
 
-  const allGames = getGamesBySport(sport as SportKey);
-  const liveGames = allGames.filter((g) => g.status === "live");
+  const allGames = await getGamesForSport(sport as SportKey);
+  const liveGames     = allGames.filter((g) => g.status === "live");
   const upcomingGames = allGames.filter((g) => g.status === "upcoming");
   const finishedGames = allGames.filter((g) => g.status === "finished");
+
+  const isApiSupported = ["football", "basketball", "baseball"].includes(sport);
 
   return (
     <div className="space-y-8">
@@ -37,7 +49,14 @@ export default async function SportPage({ params }: Props) {
         </div>
       </div>
 
-      {/* No games at all */}
+      {/* Not yet supported notice */}
+      {!isApiSupported && (
+        <div className="bg-yellow-950 border border-yellow-800 rounded-xl p-4 text-yellow-300 text-sm">
+          Live data for {sportInfo.label} is coming soon. Showing mock data for now.
+        </div>
+      )}
+
+      {/* No games */}
       {allGames.length === 0 && (
         <div className="text-center py-20 text-[var(--text-muted)]">
           <p className="text-5xl mb-4">{sportInfo.icon}</p>
@@ -51,6 +70,7 @@ export default async function SportPage({ params }: Props) {
           <div className="flex items-center gap-2 mb-4">
             <span className="live-dot w-2 h-2 rounded-full bg-green-400 inline-block" />
             <h2 className="text-lg font-bold text-white">Live</h2>
+            <span className="text-green-400 text-sm">{liveGames.length} matches</span>
           </div>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
             {liveGames.map((g) => <ScoreCard key={g.id} game={g} />)}
@@ -63,17 +83,17 @@ export default async function SportPage({ params }: Props) {
         <section>
           <h2 className="text-lg font-bold text-white mb-4">Upcoming</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {upcomingGames.map((g) => <ScoreCard key={g.id} game={g} />)}
+            {upcomingGames.slice(0, 9).map((g) => <ScoreCard key={g.id} game={g} />)}
           </div>
         </section>
       )}
 
-      {/* Finished */}
+      {/* Results */}
       {finishedGames.length > 0 && (
         <section>
           <h2 className="text-lg font-bold text-white mb-4">Results</h2>
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">
-            {finishedGames.map((g) => <ScoreCard key={g.id} game={g} />)}
+            {finishedGames.slice(0, 9).map((g) => <ScoreCard key={g.id} game={g} />)}
           </div>
         </section>
       )}

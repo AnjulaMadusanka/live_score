@@ -1,14 +1,13 @@
 import { notFound } from "next/navigation";
 import Link from "next/link";
-import { games, getGameById, sports } from "@/lib/data";
+import { sports } from "@/lib/data";
+import { fetchAllGames } from "@/lib/api";
 import StatusBadge from "@/components/StatusBadge";
+
+export const revalidate = 30;
 
 interface Props {
   params: Promise<{ id: string }>;
-}
-
-export function generateStaticParams() {
-  return games.map((g) => ({ id: g.id }));
 }
 
 const eventIcon: Record<string, string> = {
@@ -25,14 +24,14 @@ const eventIcon: Record<string, string> = {
 
 export default async function GamePage({ params }: Props) {
   const { id } = await params;
-  const game = getGameById(id);
+
+  // Fetch all of today's games and find the one matching this id
+  const allGames = await fetchAllGames();
+  const game = allGames.find((g) => g.id === id);
   if (!game) notFound();
 
   const sport = sports.find((s) => s.key === game.sport);
   const isUpcoming = game.status === "upcoming";
-
-  const homeEvents = game.events.filter((e) => e.team === "home");
-  const awayEvents = game.events.filter((e) => e.team === "away");
 
   return (
     <div className="space-y-6 max-w-3xl mx-auto">
@@ -56,7 +55,12 @@ export default async function GamePage({ params }: Props) {
         <div className="flex items-center justify-between gap-6">
           {/* Home */}
           <div className="flex flex-col items-center gap-2 flex-1">
-            <span className="text-5xl">{game.homeTeam.logo}</span>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            {game.homeTeam.logo.startsWith("http") ? (
+              <img src={game.homeTeam.logo} alt={game.homeTeam.name} className="w-16 h-16 object-contain" />
+            ) : (
+              <span className="text-5xl">{game.homeTeam.logo}</span>
+            )}
             <span className="font-bold text-lg text-center">{game.homeTeam.name}</span>
             <span className="text-xs text-[var(--text-muted)] bg-[var(--surface-2)] px-2 py-0.5 rounded">{game.homeTeam.shortName}</span>
           </div>
@@ -85,7 +89,12 @@ export default async function GamePage({ params }: Props) {
 
           {/* Away */}
           <div className="flex flex-col items-center gap-2 flex-1">
-            <span className="text-5xl">{game.awayTeam.logo}</span>
+            {game.awayTeam.logo.startsWith("http") ? (
+              // eslint-disable-next-line @next/next/no-img-element
+              <img src={game.awayTeam.logo} alt={game.awayTeam.name} className="w-16 h-16 object-contain" />
+            ) : (
+              <span className="text-5xl">{game.awayTeam.logo}</span>
+            )}
             <span className="font-bold text-lg text-center">{game.awayTeam.name}</span>
             <span className="text-xs text-[var(--text-muted)] bg-[var(--surface-2)] px-2 py-0.5 rounded">{game.awayTeam.shortName}</span>
           </div>
@@ -136,28 +145,21 @@ export default async function GamePage({ params }: Props) {
         <div className="bg-[var(--surface)] border border-[var(--border)] rounded-2xl p-5">
           <h2 className="text-lg font-bold text-white mb-4">Match Timeline</h2>
           <div className="relative">
-            {/* Centre line */}
             <div className="absolute left-1/2 top-0 bottom-0 w-px bg-[var(--border)] -translate-x-1/2" />
-
             <div className="space-y-3">
               {[...game.events].reverse().map((event, idx) => {
                 const isHome = event.team === "home";
                 return (
                   <div key={idx} className={`flex items-center gap-3 ${isHome ? "flex-row" : "flex-row-reverse"}`}>
-                    {/* Description */}
                     <div className={`flex-1 text-sm ${isHome ? "text-right" : "text-left"}`}>
                       <p className="text-white">{event.description}</p>
                     </div>
-
-                    {/* Icon + minute */}
                     <div className="flex flex-col items-center z-10 w-14 shrink-0">
                       <div className="w-8 h-8 flex items-center justify-center bg-[var(--surface-2)] border border-[var(--border)] rounded-full text-base">
                         {eventIcon[event.type] ?? "•"}
                       </div>
                       <span className="text-[var(--text-muted)] text-xs mt-0.5">{event.minute}&apos;</span>
                     </div>
-
-                    {/* Team name */}
                     <div className={`flex-1 text-xs text-[var(--text-muted)] ${isHome ? "text-left" : "text-right"}`}>
                       {isHome ? game.homeTeam.shortName : game.awayTeam.shortName}
                     </div>
@@ -166,8 +168,6 @@ export default async function GamePage({ params }: Props) {
               })}
             </div>
           </div>
-
-          {/* Legend */}
           <div className="flex justify-between mt-4 pt-3 border-t border-[var(--border)] text-xs text-[var(--text-muted)]">
             <span>← {game.homeTeam.shortName}</span>
             <span>{game.awayTeam.shortName} →</span>
